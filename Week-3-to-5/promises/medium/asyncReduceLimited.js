@@ -1,0 +1,4 @@
+async function mapAsyncLimit(array, limit, asyncFn) { const results = new Array(array.length); let next = 0; const workers = Array.from({ length: Math.max(1, Math.min(limit, array.length)) }, async () => { while (true) { const index = next++; if (index >= array.length) return; results[index] = await asyncFn(array[index], index, array); } }); await Promise.all(workers); return results; }
+async function asyncReduceLimited(array, limit, asyncProcessFn, reducer, initialValue) { let accumulator = initialValue; for (let i = 0; i < array.length; i += Math.max(1, limit)) { const chunk = array.slice(i, i + Math.max(1, limit)); const values = await Promise.all(chunk.map((item, offset) => asyncProcessFn(item, i + offset))); for (const value of values) accumulator = await reducer(accumulator, value); } return accumulator; }
+module.exports = asyncReduceLimited;
+module.exports.mapAsyncLimit = mapAsyncLimit;

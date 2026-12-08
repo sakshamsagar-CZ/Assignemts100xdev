@@ -1,0 +1,2 @@
+function makeCancellable(promise, signal) { if (!signal) return Promise.resolve(promise); if (signal.aborted) return Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); return new Promise((resolve, reject) => { const abort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })); signal.addEventListener('abort', abort, { once: true }); Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort)); }); }
+module.exports = makeCancellable;

@@ -1,0 +1,199 @@
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------- ENUMS ----------------
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+enum TransactionType {
+  TOP_UP
+  TRANSFER
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum AccountType {
+  WALLET
+  PLATFORM_CLEARING
+}
+
+enum EntryType {
+  DEBIT
+  CREDIT
+}
+
+// ---------------- USER ----------------
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  role         UserRole @default(USER)
+
+  wallet          Wallet?
+  refreshSessions RefreshSession[]
+  idempotencyRecords IdempotencyRecord[]
+  auditLogs       AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+// ---------------- WALLET ----------------
+
+model Wallet {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @unique @db.Uuid
+  balancePaise BigInt       @default(0)
+  status       WalletStatus @default(ACTIVE)
+
+  user          User            @relation(fields: [userId], references: [id])
+  ledgerAccount LedgerAccount?
+
+  sentTransactions     Transaction[] @relation("SentTransactions")
+  receivedTransactions Transaction[] @relation("ReceivedTransactions")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+// ---------------- TRANSACTION ----------------
+
+model Transaction {
+  id              String            @id @default(uuid()) @db.Uuid
+  reference       String            @unique
+  type            TransactionType
+  status          TransactionStatus @default(PENDING)
+  amountPaise     BigInt
+  currency        String            @default("INR")
+
+  senderWalletId   String? @db.Uuid
+  receiverWalletId String? @db.Uuid
+
+  senderWallet Wallet? @relation("SentTransactions",fields: [senderWalletId],references: [id])
+
+  receiverWallet Wallet? @relation("ReceivedTransactions",fields: [receiverWalletId],references: [id])
+
+  ledgerEntries      LedgerEntry[]
+  idempotencyRecord  IdempotencyRecord?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([senderWalletId, createdAt])
+  @@index([receiverWalletId, createdAt])
+  @@index([status, createdAt])
+  @@index([type, createdAt])
+}
+
+// ---------------- LEDGER ACCOUNT ----------------
+
+model LedgerAccount {
+  id          String      @id @default(uuid()) @db.Uuid
+  accountType AccountType
+  walletId    String?     @unique @db.Uuid
+
+  wallet  Wallet?       @relation(fields: [walletId], references: [id])
+  entries LedgerEntry[]
+
+  createdAt DateTime @default(now())
+
+  @@index([accountType])
+}
+
+// ---------------- LEDGER ENTRY ----------------
+
+model LedgerEntry {
+  id            String    @id @default(uuid()) @db.Uuid
+  transactionId String    @db.Uuid
+  accountId     String    @db.Uuid
+  entryType     EntryType
+  amountPaise   BigInt
+
+  transaction Transaction   @relation(fields: [transactionId], references: [id])
+  account     LedgerAccount @relation(fields: [accountId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([transactionId])
+  @@index([accountId, createdAt])
+}
+
+// ---------------- IDEMPOTENCY ----------------
+
+model IdempotencyRecord {
+  id            String @id @default(uuid()) @db.Uuid
+  userId        String @db.Uuid
+  key           String
+  requestHash   String
+  transactionId String? @unique @db.Uuid
+
+  user        User         @relation(fields: [userId], references: [id])
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
+}
+
+// ---------------- REFRESH SESSION ----------------
+
+model RefreshSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------- AUDIT LOG ----------------
+
+model AuditLog {
+  id         String  @id @default(uuid()) @db.Uuid
+  actorUserId String? @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+
+  actor User? @relation(fields: [actorUserId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}

@@ -1,0 +1,2 @@
+async function mapAsyncLimit(array, limit, asyncFn) { const results = new Array(array.length); let next = 0; const workers = Array.from({ length: Math.max(1, Math.min(limit, array.length)) }, async () => { while (true) { const index = next++; if (index >= array.length) return; results[index] = await asyncFn(array[index], index, array); } }); await Promise.all(workers); return results; }
+module.exports = mapAsyncLimit;

@@ -1,0 +1,2 @@
+function createWindowAggregatorPromise(batchProcessFn, size, windowMs) { let batch = []; let timer = null; const flush = () => { if (!batch.length) return; const current = batch; batch = []; clearTimeout(timer); timer = null; try { Promise.resolve(batchProcessFn(current)).catch(() => {}); } catch {} }; return { add(item) { batch.push(item); if (batch.length >= size) flush(); else if (!timer) timer = setTimeout(flush, windowMs); } }; }
+module.exports = createWindowAggregatorPromise;

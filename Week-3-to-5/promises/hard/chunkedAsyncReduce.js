@@ -1,0 +1,2 @@
+async function chunkedAsyncReduce(data, hashFn, chunkSize) { let result = 0; const size = Math.max(1, Math.floor(chunkSize) || 1); for (let start = 0; start < data.length; start += size) { const end = Math.min(start + size, data.length); for (let i = start; i < end; i++) result = hashFn(result, data[i]); if (end < data.length) await new Promise(resolve => setImmediate(resolve)); } return result; }
+module.exports = chunkedAsyncReduce;

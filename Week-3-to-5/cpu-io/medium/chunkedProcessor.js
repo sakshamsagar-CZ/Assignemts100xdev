@@ -1,0 +1,2 @@
+function chunkedProcessor(items, processFn, onComplete) { let index = 0; const size = 100; const next = () => { const end = Math.min(index + size, items.length); try { for (; index < end; index++) processFn(items[index]); } catch (error) { return onComplete?.(error); } if (index < items.length) setImmediate(next); else onComplete?.(null); }; if (!items.length) return onComplete?.(null); setImmediate(next); }
+module.exports = chunkedProcessor;

@@ -1,0 +1,2 @@
+async function retryWithJitter(fn, retries = 3, baseDelay = 1000) { let lastError; for (let attempt = 0; attempt <= retries; attempt++) { try { return await fn(); } catch (error) { lastError = error; if (attempt === retries) break; const backoff = baseDelay * (2 ** attempt); const jitter = Math.random() * backoff * 0.2; await new Promise(resolve => setTimeout(resolve, backoff + jitter)); } } throw lastError; }
+module.exports = retryWithJitter;
